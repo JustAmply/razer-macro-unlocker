@@ -16,7 +16,6 @@ public interface IShortcutService
 
 public sealed class ActionDispatcher(IDesktopService desktops, IShortcutService shortcuts)
 {
-    // Each action has one responsibility; new actions do not alter hotkey capture.
     public string Execute(HotkeyBinding binding)
     {
         SettingsValidator.ValidateBinding(binding);
