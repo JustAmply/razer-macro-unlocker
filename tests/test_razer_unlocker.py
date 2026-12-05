@@ -1,5 +1,3 @@
-"""Isolated contract tests for the Windows HID and command-line seams."""
-
 import ctypes
 import importlib.util
 from pathlib import Path
@@ -205,6 +203,37 @@ class CommandLineTests(unittest.TestCase):
         for return_code in (0, 5):
             with self.subTest(return_code=return_code):
                 self.assert_command_exit_code("--rescan", "cli_rescan", return_code)
+
+    def test_existing_option_aliases_still_route_to_the_same_command(self):
+        commands = (
+            (("--install", "-i", "install"), "cli_install"),
+            (("--uninstall", "-u", "uninstall"), "cli_uninstall"),
+            (("--test", "-t", "test"), "run_interactive_test"),
+            (("--status", "-s", "status"), "cli_status"),
+            (("--rescan", "-r", "rescan"), "cli_rescan"),
+            (("--help", "-h", "/?", "help"), "cli_help"),
+        )
+        for aliases, handler in commands:
+            for alias in aliases:
+                with self.subTest(alias=alias):
+                    self.assert_command_exit_code(alias.upper(), handler, 0)
+
+    def test_list_devices_uses_catalog_without_detecting_devices_or_starting_service(self):
+        catalog = {0xABCD: app.RazerDevice("Fixture keyboard", 0x00, "M1-M5", "F13-F17")}
+        with (
+            mock.patch.object(app.sys, "argv", [str(MODULE_PATH), "--list-devices"]),
+            mock.patch.object(app, "RAZER_DEVICES", catalog),
+            mock.patch.object(app, "ensure_console"),
+            mock.patch.object(app, "find_all_razer_ctrl_devices") as detect,
+            mock.patch.object(app.kernel32, "CreateMutexW") as create_mutex,
+            mock.patch("builtins.print") as output,
+        ):
+            with self.assertRaises(SystemExit) as raised:
+                app.main()
+        self.assertEqual(raised.exception.code, 0)
+        output.assert_any_call("  0xABCD  Fixture keyboard | M1-M5 | F13-F17")
+        detect.assert_not_called()
+        create_mutex.assert_not_called()
 
     def test_unknown_option_exits_with_nonzero_status_without_starting_service(self):
         with (

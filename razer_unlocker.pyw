@@ -1,12 +1,3 @@
-"""
-Universal Razer Macro Key Unlocker - Silent Background Service
-Unlocks dedicated macro keys (M1-M5, M1-M8, Keypad matrices) across all supported
-Razer keyboards and keypads as native F13-F17 / extended hardware keystrokes.
-
-100% Anti-Cheat compliant: Uses standard Windows drivers (hidusb.sys).
-No kernel drivers, no hooks, 0% CPU usage.
-"""
-
 import ctypes
 from ctypes import wintypes
 import os
@@ -14,6 +5,7 @@ import re
 import subprocess
 import sys
 import time
+from typing import NamedTuple
 import winreg
 
 kernel32 = ctypes.WinDLL('kernel32.dll')
@@ -156,39 +148,47 @@ wtsapi32.WTSRegisterSessionNotification.argtypes = [wintypes.HWND, wintypes.DWOR
 wtsapi32.WTSUnRegisterSessionNotification.restype = wintypes.BOOL
 wtsapi32.WTSUnRegisterSessionNotification.argtypes = [wintypes.HWND]
 
-# Razer Device Registry with known PIDs and protocol parameters
-RAZER_DEVICES = {
-    # Legacy Generation Keyboards with M1-M5
-    0x010D: {"name": "Razer BlackWidow Ultimate 2012", "tx_id": 0x00, "mode": 0x02},
-    0x010E: {"name": "Razer BlackWidow Stealth 2012", "tx_id": 0x00, "mode": 0x02},
-    0x010F: {"name": "Razer Anansi", "tx_id": 0x00, "mode": 0x02},
-    0x011A: {"name": "Razer BlackWidow Ultimate 2013", "tx_id": 0x00, "mode": 0x02},
-    0x011B: {"name": "Razer BlackWidow Stealth 2013/2014", "tx_id": 0x00, "mode": 0x02},
-    0x0203: {"name": "Razer BlackWidow Chroma", "tx_id": 0x00, "mode": 0x02},
-    0x0211: {"name": "Razer BlackWidow Overwatch", "tx_id": 0x00, "mode": 0x02},
-    0x0214: {"name": "Razer BlackWidow Ultimate 2016", "tx_id": 0x00, "mode": 0x02},
-    0x0221: {"name": "Razer BlackWidow Chroma V2", "tx_id": 0x00, "mode": 0x02},
-    0x0228: {"name": "Razer BlackWidow Elite", "tx_id": 0x00, "mode": 0x02},
-    0x024E: {"name": "Razer BlackWidow V3", "tx_id": 0x00, "mode": 0x02},
-    0x0256: {"name": "Razer BlackWidow V3 Pro", "tx_id": 0x00, "mode": 0x02},
+class RazerDevice(NamedTuple):
+    name: str
+    tx_id: int
+    layout: str
+    native_output: str
+    mode: int = 0x02
 
-    # Modern V4 Generation Keyboards with M1-M5 / M1-M8
-    0x0287: {"name": "Razer BlackWidow V4", "tx_id": 0x1F, "mode": 0x02},
-    0x028C: {"name": "Razer BlackWidow V4 (Alt)", "tx_id": 0x1F, "mode": 0x02},
-    0x028D: {"name": "Razer BlackWidow V4 Pro", "tx_id": 0x1F, "mode": 0x02},
-    0x0293: {"name": "Razer BlackWidow V4 X", "tx_id": 0x1F, "mode": 0x02},
-    0x029F: {"name": "Razer BlackWidow V4 75%", "tx_id": 0x1F, "mode": 0x02},
-    0x02B3: {"name": "Razer BlackWidow V4 Pro 75%", "tx_id": 0x1F, "mode": 0x02},
 
-    # Keypads with Macro Matrices
-    0x0111: {"name": "Razer Nostromo", "tx_id": 0x00, "mode": 0x02},
-    0x0113: {"name": "Razer Orbweaver", "tx_id": 0x00, "mode": 0x02},
-    0x0201: {"name": "Razer Tartarus", "tx_id": 0x00, "mode": 0x02},
-    0x0207: {"name": "Razer Orbweaver Chroma", "tx_id": 0x00, "mode": 0x02},
-    0x0208: {"name": "Razer Tartarus Chroma", "tx_id": 0x00, "mode": 0x02},
-    0x022B: {"name": "Razer Tartarus V2", "tx_id": 0x00, "mode": 0x02},
-    0x0244: {"name": "Razer Tartarus Pro", "tx_id": 0x00, "mode": 0x02},
+RAZER_DEVICES: dict[int, RazerDevice] = {
+    0x010D: RazerDevice("Razer BlackWidow Ultimate 2012", 0x00, "M1-M5", "F13-F17"),
+    0x010E: RazerDevice("Razer BlackWidow Stealth 2012", 0x00, "M1-M5", "F13-F17"),
+    0x010F: RazerDevice("Razer Anansi", 0x00, "M1-M5 (+ T1-T5)", "F13-F17"),
+    0x011A: RazerDevice("Razer BlackWidow Ultimate 2013", 0x00, "M1-M5", "F13-F17"),
+    0x011B: RazerDevice("Razer BlackWidow Stealth 2013/2014", 0x00, "M1-M5", "F13-F17"),
+    0x0203: RazerDevice("Razer BlackWidow Chroma", 0x00, "M1-M5", "F13-F17"),
+    0x0211: RazerDevice("Razer BlackWidow Overwatch", 0x00, "M1-M5", "F13-F17"),
+    0x0214: RazerDevice("Razer BlackWidow Ultimate 2016", 0x00, "M1-M5", "F13-F17"),
+    0x0221: RazerDevice("Razer BlackWidow Chroma V2", 0x00, "M1-M5", "F13-F17"),
+    0x0228: RazerDevice("Razer BlackWidow Elite", 0x00, "Macro functions", "F13-F17"),
+    0x024E: RazerDevice("Razer BlackWidow V3", 0x00, "Macro functions", "F13-F17"),
+    0x0256: RazerDevice("Razer BlackWidow V3 Pro", 0x00, "Macro functions", "F13-F17"),
+
+    0x0287: RazerDevice("Razer BlackWidow V4", 0x1F, "M1-M5", "F13-F17"),
+    0x028C: RazerDevice("Razer BlackWidow V4 (Alt)", 0x1F, "M1-M5", "F13-F17"),
+    0x028D: RazerDevice("Razer BlackWidow V4 Pro", 0x1F, "M1-M5 + M6-M8", "F13-F20"),
+    0x0293: RazerDevice("Razer BlackWidow V4 X", 0x1F, "M1-M6", "F13-F18"),
+    0x029F: RazerDevice("Razer BlackWidow V4 75%", 0x1F, "Macro functions", "Extended keys"),
+    0x02B3: RazerDevice("Razer BlackWidow V4 Pro 75%", 0x1F, "Macro functions", "Extended keys"),
+
+    0x0111: RazerDevice("Razer Nostromo", 0x00, "Keys 01-16", "Extended keys"),
+    0x0113: RazerDevice("Razer Orbweaver", 0x00, "Keys 01-20", "Extended keys"),
+    0x0201: RazerDevice("Razer Tartarus", 0x00, "Keys 01-15", "Extended keys"),
+    0x0207: RazerDevice("Razer Orbweaver Chroma", 0x00, "Keys 01-20", "Extended keys"),
+    0x0208: RazerDevice("Razer Tartarus Chroma", 0x00, "Keys 01-15", "Extended keys"),
+    0x022B: RazerDevice("Razer Tartarus V2", 0x00, "Keys 01-19", "Extended keys"),
+    0x0244: RazerDevice("Razer Tartarus Pro", 0x00, "Keys 01-20", "Extended keys (F13-F24)"),
 }
+
+def device_name(pid):
+    device = RAZER_DEVICES.get(pid)
+    return device.name if device else f"Unknown Razer Device (PID: 0x{pid:04X})"
 
 def calc_crc(buf):
     crc = 0
@@ -264,11 +264,12 @@ def send_mode_report(h, tx_id, mode):
     return bool(hid.HidD_SetFeature(h, buf, 91))
 
 def unlock_device(path, pid):
-    if pid in RAZER_DEVICES:
-        primary_tx_id = RAZER_DEVICES[pid]["tx_id"]
-        mode = RAZER_DEVICES[pid]["mode"]
+    device = RAZER_DEVICES.get(pid)
+    if device:
+        primary_tx_id = device.tx_id
+        mode = device.mode
     else:
-        # Fallback for unlisted Razer devices: V4 series (PID >= 0x0280) uses 0x1F, older use 0x00
+        # Unlisted devices use the V4 generation boundary.
         primary_tx_id = 0x1F if pid >= 0x0280 else 0x00
         mode = 0x02
 
@@ -279,7 +280,6 @@ def unlock_device(path, pid):
     try:
         ok = send_mode_report(h, primary_tx_id, mode)
         if not ok:
-            # If first attempt fails, automatically retry with alternative transaction ID (0x1F <-> 0x00)
             alt_tx_id = 0x00 if primary_tx_id == 0x1F else 0x1F
             ok = send_mode_report(h, alt_tx_id, mode)
         return ok
@@ -350,7 +350,6 @@ class POWERBROADCAST_SETTING(ctypes.Structure):
         ('Data', wintypes.BYTE * 1)
     ]
 
-# GUID_CONSOLE_DISPLAY_STATE: {238C0517-778D-4B3E-8C78-6ED4771F0522}
 # Sent on display turn-on, turn-off, and dimming (Modern Standby & display sleep wake)
 GUID_CONSOLE_DISPLAY_STATE = GUID(
     0x238C0517, 0x778D, 0x4B3E,
@@ -405,7 +404,6 @@ def wnd_proc(hwnd, msg, wparam, lparam):
 
     # Debounce device reconnect, standby wake-up, or rescan events
     if msg in (WM_DEVICECHANGE, WM_APP_RESCAN) or (msg == WM_POWERBROADCAST and wparam in (PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND)):
-        # Reset timer so rapid successive events are collapsed into a single unlock
         user32.KillTimer(hwnd, TIMER_ID_DEBOUNCE)
         user32.SetTimer(hwnd, TIMER_ID_DEBOUNCE, DEBOUNCE_DELAY_MS, None)
         return 0
@@ -469,7 +467,6 @@ def ensure_console():
     global _own_console
     if _own_console:
         return
-    # 1. If stdout is already an active, valid stream with a real file descriptor, keep it
     try:
         if sys.stdout is not None and hasattr(sys.stdout, 'fileno'):
             sys.stdout.fileno()
@@ -478,12 +475,10 @@ def ensure_console():
     except Exception:
         pass
 
-    # 2. Try direct parent first
     ATTACH_PARENT_PROCESS = 0xFFFFFFFF
     attached = kernel32.AttachConsole(ATTACH_PARENT_PROCESS)
 
-    # 3. If direct parent failed (e.g. in PyInstaller onefile where direct parent is the GUI bootloader),
-    # walk parent process chain to find the actual calling console (e.g. cmd.exe, pwsh.exe, etc.)
+    # A PyInstaller one-file bootloader can sit between the app and its calling console.
     if not attached:
         hSnap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
         if hSnap and hSnap != -1 and hSnap != 0xFFFFFFFFFFFFFFFF:
@@ -507,7 +502,6 @@ def ensure_console():
                     break
                 curr = parent
 
-    # 4. Show CLI feedback when launched outside a terminal.
     if not attached:
         if not kernel32.AllocConsole():
             return
@@ -540,7 +534,7 @@ def run_interactive_test():
 
     print(f"Found {len(devices)} Razer control device(s):")
     for path, pid in devices:
-        name = RAZER_DEVICES.get(pid, {}).get("name", f"Unknown Razer Device (PID: 0x{pid:04X})")
+        name = device_name(pid)
         ok = unlock_device(path, pid)
         status_str = "SUCCESS" if ok else "FAILED"
         print(f"  - [{status_str}] {name} (PID: 0x{pid:04X})")
@@ -649,7 +643,6 @@ def cli_install():
 
     print("\n[OK] Autostart registered in Windows Registry.")
 
-    # Check if service is already running
     hwnd_existing = user32.FindWindowW("RazerUnlockerServiceClass", "RazerUnlocker")
     if hwnd_existing:
         if not user32.PostMessageW(hwnd_existing, WM_APP_RESCAN, 0, 0):
@@ -658,7 +651,6 @@ def cli_install():
         print("[OK] Background service is running. Rescan requested; unlock result is not yet known.")
     else:
         print("Starting background service...")
-        # Sanitize current environment so child process does not reuse the parent's _MEI directory.
         child_env = get_clean_env()
 
         try:
@@ -692,7 +684,6 @@ def cli_uninstall():
     print("  Universal Razer Macro Key Unlocker - Uninstall")
     print("=" * 60)
 
-    # 1. Terminate running background service
     print("Stopping running background service instances...")
     hwnd = user32.FindWindowW("RazerUnlockerServiceClass", "RazerUnlocker")
     if hwnd:
@@ -701,7 +692,6 @@ def cli_uninstall():
     else:
         print("  [INFO] No running RazerUnlocker background service found.")
 
-    # 2. Remove registry autostart
     removed = remove_autostart_registry()
     if removed is True:
         print(f"[OK] Removed Windows Registry autostart entry (HKCU\\{REG_RUN_KEY}\\{REG_APP_NAME}).")
@@ -742,7 +732,7 @@ def cli_status():
 
     print(f"Found {len(devices)} Razer control device(s):")
     for path, pid in devices:
-        name = RAZER_DEVICES.get(pid, {}).get("name", f"Unknown Razer Device (PID: 0x{pid:04X})")
+        name = device_name(pid)
         print(f"  - {name} (PID: 0x{pid:04X})")
         print(f"    Path: {path}")
     print("Device unlock state cannot be inferred from detection. Use --test to verify key output.")
@@ -772,6 +762,24 @@ def cli_rescan():
             print("[ERROR] No Razer control device accepted the unlock report.")
             return 1
 
+def cli_list_devices():
+    ensure_console()
+    print("Known Razer device IDs (layouts vary by hardware revision):")
+    for pid, device in sorted(RAZER_DEVICES.items()):
+        print(f"  0x{pid:04X}  {device.name} | {device.layout} | {device.native_output}")
+    return 0
+
+def cli_commands():
+    return (
+        (("--install", "-i", "install"), cli_install, "Configure autostart with Windows and start service"),
+        (("--uninstall", "-u", "uninstall"), cli_uninstall, "Remove autostart and stop background service"),
+        (("--test", "-t", "test"), run_interactive_test, "Open the key-output diagnostic (Escape exits)"),
+        (("--status", "-s", "status"), cli_status, "Show service, autostart, last scan and detected devices"),
+        (("--rescan", "-r", "rescan"), cli_rescan, "Request a rescan, or scan directly when stopped"),
+        (("--help", "-h", "/?", "help"), cli_help, "Show this help message"),
+        (("--list-devices",), cli_list_devices, "List the known Razer device IDs"),
+    )
+
 def cli_help():
     ensure_console()
     print("=" * 60)
@@ -780,20 +788,16 @@ def cli_help():
     print("\nUsage:")
     print("  RazerMacroUnlocker.exe [options]\n")
     print("Options:")
-    print("  --install, -i      Configure autostart with Windows and start service")
-    print("  --uninstall, -u    Remove autostart and stop background service")
-    print("  --test, -t         Launch interactive diagnostic key listener")
-    print("  --status, -s       Show service, autostart and detected devices")
-    print("  --rescan, -r       Request a rescan on the running service")
-    print("  --help, -h         Show this help message")
+    for aliases, _, description in cli_commands():
+        print(f"  {', '.join(aliases[:2]):<18} {description}")
     print("\nWithout arguments, runs silently in the background as a Windows service.")
+    return 0
 
 _instance_mutex = None
 
 def main():
     global _instance_mutex
 
-    # Handle CLI arguments
     if len(sys.argv) > 2:
         ensure_console()
         print("[ERROR] Only one option is supported.")
@@ -801,29 +805,17 @@ def main():
         sys.exit(2)
     if len(sys.argv) > 1:
         cmd = sys.argv[1].lower()
-        if cmd in ('--install', '-i', 'install'):
-            exit_cli(cli_install())
-        elif cmd in ('--uninstall', '-u', 'uninstall'):
-            exit_cli(cli_uninstall())
-        elif cmd in ('--test', '-t', 'test'):
-            exit_cli(run_interactive_test())
-        elif cmd in ('--status', '-s', 'status'):
-            exit_cli(cli_status())
-        elif cmd in ('--rescan', '-r', 'rescan'):
-            exit_cli(cli_rescan())
-        elif cmd in ('--help', '-h', '/?', 'help'):
-            cli_help()
-            exit_cli(0)
-        else:
-            ensure_console()
-            print(f"[ERROR] Unknown option: {sys.argv[1]}")
-            cli_help()
-            exit_cli(2)
+        for aliases, handler, _ in cli_commands():
+            if cmd in aliases:
+                exit_cli(handler())
+                return
+        ensure_console()
+        print(f"[ERROR] Unknown option: {sys.argv[1]}")
+        cli_help()
+        exit_cli(2)
 
-    # Enforce single instance via named Windows Mutex for background service
     _instance_mutex = kernel32.CreateMutexW(None, True, SINGLE_INSTANCE_MUTEX)
     if not _instance_mutex or kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
-        # If an instance is already running, signal it to rescan devices and exit
         hwnd_existing = user32.FindWindowW("RazerUnlockerServiceClass", "RazerUnlocker")
         if hwnd_existing:
             user32.PostMessageW(hwnd_existing, WM_APP_RESCAN, 0, 0)
@@ -854,10 +846,8 @@ def main():
     hid.HidD_GetHidGuid(ctypes.byref(dev_filter.dbcc_classguid))
     h_dev_notify = user32.RegisterDeviceNotificationW(hwnd, ctypes.byref(dev_filter), DEVICE_NOTIFY_WINDOW_HANDLE)
 
-    # Register for Session change notifications (unlock / logon)
     wts_registered = bool(wtsapi32.WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION))
 
-    # Register for Display State notifications (Modern Standby / display wake-up)
     h_power_notify = user32.RegisterPowerSettingNotification(hwnd, ctypes.byref(GUID_CONSOLE_DISPLAY_STATE), DEVICE_NOTIFY_WINDOW_HANDLE)
 
     # Retry through the message loop so device and shutdown events remain responsive.
@@ -867,13 +857,11 @@ def main():
         if not user32.SetTimer(hwnd, TIMER_ID_STARTUP_RETRY, STARTUP_RETRY_DELAY_MS, None):
             write_service_status("Could not schedule startup retries.")
 
-    # Passive message loop (0% CPU usage)
     msg = wintypes.MSG()
     while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
         user32.TranslateMessage(ctypes.byref(msg))
         user32.DispatchMessageW(ctypes.byref(msg))
 
-    # Clean up notifications
     if h_dev_notify:
         user32.UnregisterDeviceNotification(h_dev_notify)
     if wts_registered:

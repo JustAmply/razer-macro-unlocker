@@ -9,6 +9,7 @@ def main():
     executable = Path(sys.argv[1]).resolve()
     cases = (
         ("--help", 0, "Usage:"),
+        ("--list-devices", 0, "Known Razer device IDs"),
         ("--invalid-option", 2, "Unknown option:"),
         ("--status", 0, "Background service:"),
     )
