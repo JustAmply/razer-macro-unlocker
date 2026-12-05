@@ -68,8 +68,10 @@ function Invoke-BundleTest([string]$Missing, [string]$Defect, [bool]$SelfContain
     $state.Publishes = [Collections.Generic.List[string]]::new()
     $messages = [Collections.Generic.List[string]]::new()
     $failure = $null
+    $previousExitCode = $global:LASTEXITCODE
     try { & $build -Python Invoke-BundleTestPython -SelfContained:$SelfContained *>&1 | ForEach-Object { $messages.Add([string]$_) } }
     catch { $failure = $_.Exception.Message }
+    finally { $global:LASTEXITCODE = $previousExitCode }
     $ready = @($messages -match '^Ready:').Count -ne 0
     $outputExe = Join-Path $result 'RazerMacroUnlocker.exe'
     if ($Missing -or $Defect -eq 'publish') {
