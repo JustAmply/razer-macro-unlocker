@@ -59,6 +59,17 @@ function Invoke-BundleTestPython {
     }
 }
 
+function Get-BundleFileHashes([string]$Directory) {
+    $hashes = @{}
+    if (Test-Path -LiteralPath $Directory -PathType Container) {
+        foreach ($file in Get-ChildItem -LiteralPath $Directory -File -Recurse -Force) {
+            $relative = [IO.Path]::GetRelativePath($Directory, $file.FullName)
+            $hashes[$relative] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+        }
+    }
+    return $hashes
+}
+
 function Invoke-BundleTest([string]$Missing, [string]$Defect, [bool]$SelfContained = $false) {
     $state = $global:RazerBundleTest
     $state.Missing = if ($Missing) { $Missing } else { '<no omission>' }
@@ -73,13 +84,16 @@ function Invoke-BundleTest([string]$Missing, [string]$Defect, [bool]$SelfContain
     catch { $failure = $_.Exception.Message }
     finally { $global:LASTEXITCODE = $previousExitCode }
     $ready = @($messages -match '^Ready:').Count -ne 0
-    $outputExe = Join-Path $result 'RazerMacroUnlocker.exe'
     if ($Missing -or $Defect -eq 'publish') {
         $expected = if ($Missing) { $Missing } else { 'editor build failed (37)' }
         if ($ready -or -not $failure -or -not $failure.Contains($expected)) {
             throw "Expected failure naming $expected. Got: $failure"
         }
-        if ([IO.File]::ReadAllText($outputExe) -ne $state.Previous) { throw 'A failed build replaced the previous editor.' }
+        $previous = $state.PreviousBundle
+        $current = Get-BundleFileHashes $result
+        $paths = @($previous.Keys) + @($current.Keys)
+        $changed = $paths | Sort-Object -Unique | Where-Object { $previous[$_] -ne $current[$_] }
+        if ($changed) { throw "A failed build changed the previous bundle: $($changed -join ', ')." }
         if ($Defect -eq 'publish' -and $state.Publishes -contains 'host') { throw 'Editor failure did not stop publish.' }
         return
     }
@@ -91,7 +105,7 @@ function Invoke-BundleTest([string]$Missing, [string]$Defect, [bool]$SelfContain
     foreach ($name in $expectedFiles) {
         if ([IO.File]::ReadAllText((Join-Path $result $name)) -ne $state.Payload) { throw "Missing fresh $name." }
     }
-    $state.Previous = $state.Payload
+    $state.PreviousBundle = Get-BundleFileHashes $result
 }
 
 function Test-RedirectedDist {
