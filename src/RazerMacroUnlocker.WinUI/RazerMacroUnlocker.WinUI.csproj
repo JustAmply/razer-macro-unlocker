@@ -23,7 +23,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <ProjectReference Include="..\RazerMacroUnlocker.Core\RazerMacroUnlocker.Core.csproj" />
     <Content Include="..\RazerMacroUnlocker\Assets\RazerMacroUnlocker.png" Link="Assets\RazerMacroUnlocker.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\RazerMacroUnlocker\Assets\RazerMacroUnlocker.ico" Link="Assets\RazerMacroUnlocker.ico" CopyToOutputDirectory="PreserveNewest" />
